@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLR Screener & Cek Indeks Scopus</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, textarea, select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; margin-bottom: 10px; font-size: 0.9rem;
+    }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; font-size: 0.85rem; }
+    .checks label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; cursor: pointer; }
+    .checks input { width: auto; margin: 0; }
+    button {
+      background: var(--primary); color: #fff; border: none; padding: 9px 14px;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.88rem;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.success { background: var(--success); }
+    button.danger { background: var(--danger); padding: 4px 8px; font-size: 0.78rem; }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .stat-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 16px; min-width: 120px; text-align: center;
+    }
+    .stat-box strong { display: block; font-size: 1.3rem; }
+    .stat-box span { font-size: 0.8rem; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filters button { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .filters button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .b-included { background: #dcfce7; color: #166534; }
+    .b-excluded { background: #fee2e2; color: #991b1b; }
+    .b-scopus { background: #dbeafe; color: #1e40af; }
+    .b-nonscopus { background: #fef3c7; color: #92400e; }
+    .link-btn {
+      font-size: 0.75rem; color: var(--primary); text-decoration: none; margin-right: 8px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SLR Screener & Cek Indeks Scopus</h1>
+    <p class="subtitle">Pilahan otomatis inklusi/eksklusi paper serta deteksi jurnal terindeks Scopus vs Non-Scopus.</p>
+
+    <div class="stats">
+      <div class="stat-box"><strong id="stTotal">0</strong><span>Total Paper</span></div>
+      <div class="stat-box"><strong id="stInc" style="color:var(--success)">0</strong><span>Included</span></div>
+      <div class="stat-box"><strong id="stExc" style="color:var(--danger)">0</strong><span>Excluded</span></div>
+      <div class="stat-box"><strong id="stScopus" style="color:var(--primary)">0</strong><span>Scopus</span></div>
+      <div class="stat-box"><strong id="stNonScopus" style="color:var(--warning)">0</strong><span>Non-Scopus</span></div>
+    </div>
+
+    <div class="grid">
+      <!-- Form Input Paper -->
+      <div class="card">
+        <h2>1. Tambah & Pilah Paper</h2>
+        <label>Judul Paper</label>
+        <input type="text" id="pTitle" placeholder="Contoh: Machine Learning for Disease Prediction" />
+        <div class="row">
+          <div>
+            <label>Penulis</label>
+            <input type="text" id="pAuthor" placeholder="Nama penulis" />
+          </div>
+          <div>
+            <label>Tahun Terbit</label>
+            <input type="number" id="pYear" value="2025" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Nama Jurnal / Prosiding</label>
+            <input type="text" id="pJournal" placeholder="Contoh: IEEE Access" />
+          </div>
+          <div>
+            <label>ISSN (opsional)</label>
+            <input type="text" id="pIssn" placeholder="Contoh: 2169-3536" />
+          </div>
+        </div>
+
+        <label>Kriteria Inklusi (centang yang terpenuhi)</label>
+        <div class="checks">
+          <label><input type="checkbox" class="inc" value="Relevan Topik" checked /> Relevan dengan topik</label>
+          <label><input type="checkbox" class="inc" value="Full Text" checked /> Full text tersedia</label>
+          <label><input type="checkbox" class="inc" value="Tahun 2021-2026" checked /> Tahun 2021–2026</label>
+          <label><input type="checkbox" class="inc" value="Peer-Reviewed" checked /> Jurnal/Prosiding resmi</label>
+        </div>
+
+        <label>Kriteria Eksklusi (jika ada yang dicentang = Excluded)</label>
+        <div class="checks">
+          <label><input type="checkbox" class="exc" value="Duplikat" /> Paper duplikat</label>
+          <label><input type="checkbox" class="exc" value="Hanya Abstrak" /> Hanya abstrak</label>
+          <label><input type="checkbox" class="exc" value="Review/Editorial" /> Editorial / Surat</label>
+          <label><input type="checkbox" class="exc" value="Di Luar Bahasa" /> Bahasa tidak sesuai</label>
+        </div>
+
+        <label>Opsi Filter Scopus</label>
+        <div class="checks" style="grid-template-columns:1fr;">
+          <label><input type="checkbox" id="requireScopus" /> Wajib Scopus (otomatis Exclude jika Non-Scopus)</label>
+        </div>
+
+        <button onclick="addPaper()">Simpan & Evaluasi Paper</button>
+      </div>
+
+      <!-- Database Jurnal Scopus -->
+      <div class="card">
+        <h2>2. Database Referensi Jurnal Scopus</h2>
+        <p style="font-size:0.84rem; color:var(--muted); margin-top:0;">
+          Tambahkan nama jurnal atau ISSN yang terindeks Scopus agar sistem otomatis mengenalinya.
+        </p>
+        <label>Cek Cepat Nama Jurnal / ISSN</label>
+        <div class="row">
+          <div><input type="text" id="quickCheck" placeholder="Ketik jurnal atau ISSN..." /></div>
+          <div style="flex:0;"><button class="secondary" onclick="checkSingle()">Cek</button></div>
+        </div>
+        <div id="quickResult" style="font-size:0.85rem; margin-bottom:12px;"></div>
+
+        <label>Daftar Jurnal Scopus Lokal (satu baris satu jurnal/ISSN)</label>
+        <textarea id="scopusList" rows="8"></textarea>
+        <button class="secondary" onclick="saveScopusList()">Perbarui Database Scopus</button>
+      </div>
+    </div>
+
+    <!-- Tabel Hasil -->
+    <div class="card">
+      <div class="toolbar">
+        <div class="filters">
+          <button class="active" onclick="setFilter('all', this)">Semua</button>
+          <button onclick="setFilter('Included', this)">Included</button>
+          <button onclick="setFilter('Excluded', this)">Excluded</button>
+          <button onclick="setFilter('Scopus', this)">Scopus</button>
+          <button onclick="setFilter('Non-Scopus', this)">Non-Scopus</button>
+        </div>
+        <div>
+          <button class="success" onclick="exportCSV()">Ekspor CSV (Excel)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Judul & Penulis</th>
+              <th>Jurnal / ISSN</th>
+              <th>Status Scopus</th>
+              <th>Keputusan SLR</th>
+              <th>Alasan / Catatan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="paperTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultScopus = [
+      "IEEE Access", "2169-3536",
+      "Nature", "0028-0836",
+      "Elsevier", "ScienceDirect",
+      "Journal of Cleaner Production", "0959-6526",
+      "Sustainability", "2071-1050",
+      "Sensors", "1424-8220",
+      "Procedia Computer Science", "1877-0509",
+      "Computers in Human Behavior", "0747-5632",
+      "Heliyon", "2405-8440",
+      "TELKOMNIKA", "1693-6930"
+    ];
+
+    let scopusDb = JSON.parse(localStorage.getItem('scopusDb')) || defaultScopus;
+    let papers = JSON.parse(localStorage.getItem('slrPapers')) || [];
+    let currentFilter = 'all';
+
+    document.getElementById('scopusList').value = scopusDb.join('\n');
+
+    function isScopusIndexed(journal, issn) {
+      const cleanJ = (journal || '').trim().toLowerCase();
+      const cleanI = (issn || '').replace(/[^0-9xX]/g, '').toLowerCase();
+      return scopusDb.some(item => {
+        const ref = item.trim().toLowerCase();
+        if (!ref) return false;
+        const refIssn = ref.replace(/[^0-9xX]/g, '');
+        return (cleanJ && cleanJ.includes(ref)) || (cleanI && refIssn && cleanI === refIssn);
+      });
+    }
+
+    function saveScopusList() {
+      const lines = document.getElementById('scopusList').value.split('\n').map(l => l.trim()).filter(Boolean);
+      scopusDb = lines;
+      localStorage.setItem('scopusDb', JSON.stringify(scopusDb));
+      // Evaluasi ulang status Scopus semua paper
+      papers = papers.map(p => ({ ...p, isScopus: isScopusIndexed(p.journal, p.issn) }));
+      localStorage.setItem('slrPapers', JSON.stringify(papers));
+      render();
+      alert('Database Scopus diperbarui dan seluruh paper telah dievaluasi ulang.');
+    }
+
+    function checkSingle() {
+      const val = document.getElementById('quickCheck').value.trim();
+      const out = document.getElementById('quickResult');
+      if (!val) { out.innerHTML = ''; return; }
+      const found = isScopusIndexed(val, val);
+      const encoded = encodeURIComponent(val);
+      out.innerHTML = `
+        Status lokal: <span class="badge ${found ? 'b-scopus' : 'b-nonscopus'}">${found ? 'Terindeks Scopus' : 'Tidak Ditemukan (Non-Scopus)'}</span>
+        <div style="margin-top:6px;">
+          <a class="link-btn" href="https://www.scimagojr.com/journalsearch.php?q=${encoded}" target="_blank">Verifikasi di ScimagoJR ↗</a>
+          <a class="link-btn" href="https://www.scopus.com/sources.uri" target="_blank">Buka Scopus Sources ↗</a>
+        </div>
+      `;
+    }
+
+    function addPaper() {
+      const title = document.getElementById('pTitle').value.trim();
+      const author = document.getElementById('pAuthor').value.trim();
+      const year = document.getElementById('pYear').value.trim();
+      const journal = document.getElementById('pJournal').value.trim();
+      const issn = document.getElementById('pIssn').value.trim();
+
+      if (!title) { alert('Judul paper wajib diisi.'); return; }
+
+      const incChecked = Array.from(document.querySelectorAll('.inc:checked')).map(c => c.value);
+      const incTotal = document.querySelectorAll('.inc').length;
+      const excChecked = Array.from(document.querySelectorAll('.exc:checked')).map(c => c.value);
+      const reqScopus = document.getElementById('requireScopus').checked;
+      const scopusStatus = isScopusIndexed(journal, issn);
+
+      let reasons = [];
+      let decision = 'Included';
+
+      if (excChecked.length > 0) {
+        decision = 'Excluded';
+        reasons.push('Eksklusi: ' + excChecked.join(', '));
+      }
+      if (incChecked.length < incTotal) {
+        decision = 'Excluded';
+        reasons.push('Kriteria inklusi belum lengkap (' + incChecked.length + '/' + incTotal + ')');
+      }
+      if (reqScopus && !scopusStatus) {
+        decision = 'Excluded';
+        reasons.push('Jurnal belum terdaftar di Scopus');
+      }
+      if (decision === 'Included') {
+        reasons.push('Memenuhi seluruh kriteria inklusi');
+      }
+
+      papers.unshift({
+        id: Date.now(),
+        title, author, year, journal, issn,
+        isScopus: scopusStatus,
+        decision,
+        reason: reasons.join(' | ')
+      });
+
+      localStorage.setItem('slrPapers', JSON.stringify(papers));
+      document.getElementById('pTitle').value = '';
+      document.getElementById('pAuthor').value = '';
+      document.getElementById('pJournal').value = '';
+      document.getElementById('pIssn').value = '';
+      render();
+    }
+
+    function deletePaper(id) {
+      papers = papers.filter(p => p.id !== id);
+      localStorage.setItem('slrPapers', JSON.stringify(papers));
+      render();
+    }
+
+    function setFilter(f, btn) {
+      currentFilter = f;
+      document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+
+    function render() {
+      const total = papers.length;
+      const inc = papers.filter(p => p.decision === 'Included').length;
+      const exc = papers.filter(p => p.decision === 'Excluded').length;
+      const sc = papers.filter(p => p.isScopus).length;
+
+      document.getElementById('stTotal').innerText = total;
+      document.getElementById('stInc').innerText = inc;
+      document.getElementById('stExc').innerText = exc;
+      document.getElementById('stScopus').innerText = sc;
+      document.getElementById('stNonScopus').innerText = total - sc;
+
+      const filtered = papers.filter(p => {
+        if (currentFilter === 'Included') return p.decision === 'Included';
+        if (currentFilter === 'Excluded') return p.decision === 'Excluded';
+        if (currentFilter === 'Scopus') return p.isScopus;
+        if (currentFilter === 'Non-Scopus') return !p.isScopus;
+        return true;
+      });
+
+      const tbody = document.getElementById('paperTable');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada data paper.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => {
+        const q = encodeURIComponent(p.journal || p.issn || p.title);
+        return `
+          <tr>
+            <td><strong>${p.title}</strong><br><small style="color:#64748b">${p.author || '-'} (${p.year || '-'})</small></td>
+            <td>${p.journal || '-'}<br><small style="color:#64748b">ISSN: ${p.issn || '-'}</small></td>
+            <td>
+              <span class="badge ${p.isScopus ? 'b-scopus' : 'b-nonscopus'}">${p.isScopus ? 'Scopus' : 'Non-Scopus'}</span><br>
+              <a class="link-btn" href="https://www.scimagojr.com/journalsearch.php?q=${q}" target="_blank">Cek SJR ↗</a>
+            </td>
+            <td><span class="badge ${p.decision === 'Included' ? 'b-included' : 'b-excluded'}">${p.decision}</span></td>
+            <td><small>${p.reason}</small></td>
+            <td><button class="danger" onclick="deletePaper(${p.id})">Hapus</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportCSV() {
+      if (papers.length === 0) { alert('Tidak ada data untuk diekspor.'); return; }
+      let csv = 'Judul,Penulis,Tahun,Jurnal,ISSN,Status Scopus,Keputusan SLR,Alasan\n';
+      papers.forEach(p => {
+        const row = [
+          p.title, p.author, p.year, p.journal, p.issn,
+          p.isScopus ? 'Scopus' : 'Non-Scopus', p.decision, p.reason
+        ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+        csv += row + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hasil-screening-slr.csv';
+      a.click();
+    }
+
+    render();
+  </script>
+</body>
+</html>
